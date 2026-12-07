@@ -51,7 +51,7 @@ async def load_report(
     query = select(Report).where(
         Report.id == _uuid(report_id), Report.tenant_id == principal.tenant_id
     )
-    report = await session.scalar(query.with_for_update() if for_update else query)
+    report = await session.scalar(query.with_for_update(key_share=True) if for_update else query)
     if report is None:
         raise not_found("Report")
     return report
