@@ -45,10 +45,13 @@ def _uuid(value: str) -> uuid.UUID:
         raise not_found("Report") from exc
 
 
-async def load_report(session: AsyncSession, principal: Principal, report_id: str) -> Report:
-    report = await session.scalar(
-        select(Report).where(Report.id == _uuid(report_id), Report.tenant_id == principal.tenant_id)
+async def load_report(
+    session: AsyncSession, principal: Principal, report_id: str, *, for_update: bool = False
+) -> Report:
+    query = select(Report).where(
+        Report.id == _uuid(report_id), Report.tenant_id == principal.tenant_id
     )
+    report = await session.scalar(query.with_for_update() if for_update else query)
     if report is None:
         raise not_found("Report")
     return report
@@ -514,7 +517,7 @@ async def correct_report(
     principal: Principal = Depends(require(Perm.REPORTS_CORRECT)),
     session: AsyncSession = Depends(get_session),
 ) -> dict[str, Any]:
-    report = await load_report(session, principal, report_id)
+    report = await load_report(session, principal, report_id, for_update=True)
     if report.status == ReportStatus.CLOSED:
         raise ApiError(status.HTTP_409_CONFLICT, "REPORT_CLOSED", "Closed reports cannot be edited")
     changed: list[str] = []
@@ -630,7 +633,7 @@ async def report_action(
     principal: Principal = Depends(require(Perm.REPORTS_ACT)),
     session: AsyncSession = Depends(get_session),
 ) -> dict[str, Any]:
-    report = await load_report(session, principal, report_id)
+    report = await load_report(session, principal, report_id, for_update=True)
     target, reason_required = ACTIONS[payload.action]
     reason = (payload.reason or "").strip() or None
     if payload.action == "accept_for_routing" and principal.tenant.config_json.get(
@@ -718,7 +721,7 @@ async def report_action(
 async def _assign(
     report_id: str, payload: AssignIn, principal: Principal, session: AsyncSession
 ) -> dict[str, Any]:
-    report = await load_report(session, principal, report_id)
+    report = await load_report(session, principal, report_id, for_update=True)
     try:
         team_uuid = uuid.UUID(payload.team_id)
     except ValueError as exc:
