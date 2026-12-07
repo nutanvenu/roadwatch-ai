@@ -61,6 +61,13 @@ describe("api client", () => {
     expect((error as ApiError).status).toBe(401);
     expect(fetchMock).toHaveBeenCalledTimes(2);
     expect(getAccessToken()).toBeNull();
+    fetchMock
+      .mockResolvedValueOnce(json(401, { code: "UNAUTHENTICATED", message: "expired" }))
+      .mockResolvedValueOnce(json(200, { access_token: "other2", user: { id: "user-b" } }));
+    const late = await api("/api/v1/staff/reports").catch((e: unknown) => e);
+    expect((late as ApiError).status).toBe(401);
+    expect(fetchMock).toHaveBeenCalledTimes(4);
+    expect(getAccessToken()).toBeNull();
   });
 
   it("builds query strings without empty values", () => {

@@ -75,7 +75,6 @@ export async function refreshAccessToken(): Promise<string | null> {
         }
         const data = (await response.json()) as { access_token: string; user?: { id: string } };
         if (sessionUserId && data.user && data.user.id !== sessionUserId) {
-          sessionUserId = null;
           setAccessToken(null);
           return null;
         }
