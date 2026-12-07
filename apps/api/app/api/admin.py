@@ -269,7 +269,7 @@ async def upsert_category(
     if category is None:
         category = Category(tenant_id=principal.tenant_id, key=payload.key)
         session.add(category)
-    for field, value in payload.model_dump(exclude={"key"}).items():
+    for field, value in payload.model_dump(exclude={"key"}, exclude_unset=not created).items():
         setattr(category, field, clean_text(value) if isinstance(value, str) else value)
     await session.flush()
     await record(
