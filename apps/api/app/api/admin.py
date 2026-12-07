@@ -203,6 +203,56 @@ async def set_user_status(
     return await _user_out(session, user)
 
 
+@router.get("/categories")
+async def list_categories(
+    principal: Principal = Depends(require(Perm.ADMIN_MANAGE)),
+    session: AsyncSession = Depends(get_session),
+) -> list[dict[str, Any]]:
+    rows = await session.scalars(
+        select(Category)
+        .where(Category.tenant_id == principal.tenant_id)
+        .order_by(Category.sort_order, Category.label)
+    )
+    return [
+        {
+            "id": str(c.id),
+            "key": c.key,
+            "label": c.label,
+            "examples": c.examples,
+            "active": c.active,
+            "sort_order": c.sort_order,
+        }
+        for c in rows
+    ]
+
+
+@router.get("/teams")
+async def list_teams(
+    principal: Principal = Depends(require(Perm.ADMIN_MANAGE)),
+    session: AsyncSession = Depends(get_session),
+) -> list[dict[str, Any]]:
+    rows = await session.scalars(
+        select(Team).where(Team.tenant_id == principal.tenant_id).order_by(Team.name)
+    )
+    return [
+        {"id": str(t.id), "name": t.name, "description": t.description, "active": t.active}
+        for t in rows
+    ]
+
+
+@router.get("/notification-templates")
+async def list_templates(
+    principal: Principal = Depends(require(Perm.ADMIN_MANAGE)),
+    session: AsyncSession = Depends(get_session),
+) -> list[dict[str, Any]]:
+    rows = await session.scalars(
+        select(NotificationTemplate)
+        .where(NotificationTemplate.tenant_id == principal.tenant_id)
+        .order_by(NotificationTemplate.name)
+    )
+    return [{"id": str(t.id), "name": t.name, "body": t.body, "approved": t.approved} for t in rows]
+
+
 @router.post("/categories", status_code=201)
 async def upsert_category(
     payload: CategoryUpsert,

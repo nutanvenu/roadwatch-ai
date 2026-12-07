@@ -12,3 +12,4 @@ test-results/
 .env
 .env.local
 *.log
+*.tsbuildinfo

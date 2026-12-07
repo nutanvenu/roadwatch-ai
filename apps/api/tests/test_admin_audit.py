@@ -153,3 +153,12 @@ async def test_audit_is_append_only_and_chained(client: AsyncClient, tenant: See
     assert (
         await client.get("/api/v1/admin/audit-events/export.csv", headers=admin)
     ).status_code == 403
+
+
+async def test_admin_lists(client: AsyncClient, tenant: SeededTenant) -> None:
+    admin = await login(client, tenant, "admin")
+    reviewer = await login(client, tenant, "reviewer")
+    for path in ("categories", "teams", "notification-templates"):
+        ok = await client.get(f"/api/v1/admin/{path}", headers=admin)
+        assert ok.status_code == 200 and ok.json()
+        assert (await client.get(f"/api/v1/admin/{path}", headers=reviewer)).status_code == 403
