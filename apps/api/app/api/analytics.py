@@ -16,6 +16,7 @@ from ..deps import Principal, require
 from ..errors import ApiError
 from ..models import AnalyticsSnapshot, Category, Report
 from ..rbac import Perm
+from ..redaction import csv_safe
 from ..status import ReportStatus
 
 router = APIRouter(prefix="/api/v1/staff/analytics", tags=["analytics"])
@@ -298,8 +299,8 @@ async def export_csv(
             writer.writerow(
                 [
                     dimension,
-                    cell["key"],
-                    cell["label"],
+                    csv_safe(cell["key"]),
+                    csv_safe(cell["label"]),
                     "" if cell["count"] is None else cell["count"],
                     cell["suppressed"],
                 ]

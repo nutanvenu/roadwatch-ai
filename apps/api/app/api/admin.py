@@ -18,6 +18,7 @@ from ..errors import ApiError, forbidden, not_found
 from ..models import AuditEvent, Category, NotificationTemplate, RoleAssignment, Team, User
 from ..notifications import validate_template
 from ..rbac import Perm, Role
+from ..redaction import csv_safe
 from ..security import hash_password
 from .schemas import Strict, clean_text
 
@@ -458,15 +459,18 @@ async def audit_export(
         item = serialize(e)
         writer.writerow(
             [
-                item["occurred_at"],
-                item["action"],
-                item["actor_id"],
-                ";".join(item["actor_roles"]),
-                item["resource_type"],
-                item["resource_id"],
-                item["request_id"],
-                item["metadata"],
-                item["hash"],
+                csv_safe(value)
+                for value in (
+                    item["occurred_at"],
+                    item["action"],
+                    item["actor_id"],
+                    ";".join(item["actor_roles"]),
+                    item["resource_type"],
+                    item["resource_id"],
+                    item["request_id"],
+                    item["metadata"],
+                    item["hash"],
+                )
             ]
         )
     await record(session, principal.actor, "audit.exported", "audit", None, {"rows": len(rows)})
