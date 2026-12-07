@@ -3,7 +3,7 @@ from datetime import UTC, datetime, timedelta
 from typing import Any
 
 from fastapi import APIRouter, Cookie, Depends, Header, Request, Response
-from sqlalchemy import func, select
+from sqlalchemy import func, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 from starlette import status
 
@@ -152,15 +152,24 @@ async def refresh(
         raise ApiError(status.HTTP_403_FORBIDDEN, "CSRF_REQUIRED", "Missing CSRF header")
     if not rw_refresh:
         raise unauthenticated()
-    old = await session.scalar(
-        select(UserSession).where(UserSession.refresh_hash == token_digest(rw_refresh))
-    )
     now = datetime.now(UTC)
-    if old is None or old.revoked_at is not None or old.expires_at <= now:
+    # Atomic compare-and-revoke so concurrent refreshes cannot both rotate the same session.
+    rotated = (
+        await session.execute(
+            update(UserSession)
+            .where(
+                UserSession.refresh_hash == token_digest(rw_refresh),
+                UserSession.revoked_at.is_(None),
+                UserSession.expires_at > now,
+            )
+            .values(revoked_at=now)
+            .returning(UserSession.user_id, UserSession.tenant_id)
+        )
+    ).one_or_none()
+    if rotated is None:
         raise unauthenticated("Your session has expired; please sign in again")
-    old.revoked_at = now
-    user = await session.get(User, old.user_id)
-    tenant = await session.get(Tenant, old.tenant_id)
+    user = await session.get(User, rotated.user_id)
+    tenant = await session.get(Tenant, rotated.tenant_id)
     if user is None or tenant is None or user.status != "active":
         raise unauthenticated()
     body = await _issue(session, response, user, tenant)
