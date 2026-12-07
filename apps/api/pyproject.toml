@@ -1,0 +1,60 @@
+[project]
+name = "roadwatch-api"
+version = "0.1.0"
+description = "RoadWatch AI prototype API (synthetic demo data only)"
+requires-python = ">=3.13,<3.14"
+dependencies = [
+  "alembic==1.16.4",
+  "argon2-cffi==25.1.0",
+  "asyncpg==0.30.0",
+  "boto3==1.39.4",
+  "cryptography==45.0.5",
+  "email-validator==2.2.0",
+  "fastapi==0.116.1",
+  "geoalchemy2==0.17.1",
+  "pillow==11.3.0",
+  "pydantic-settings==2.10.1",
+  "pyjwt==2.10.1",
+  "python-multipart==0.0.20",
+  "sqlalchemy[asyncio]==2.0.41",
+  "uvicorn[standard]==0.35.0"
+]
+
+[project.optional-dependencies]
+dev = [
+  "httpx==0.28.1",
+  "mypy==1.17.1",
+  "pytest==8.4.1",
+  "pytest-asyncio==1.1.0",
+  "ruff==0.12.7"
+]
+
+[build-system]
+requires = ["setuptools>=75"]
+build-backend = "setuptools.build_meta"
+
+[tool.setuptools]
+packages = ["app"]
+
+[tool.ruff]
+line-length = 100
+target-version = "py313"
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "B", "UP"]
+ignore = ["B008"]
+
+[tool.mypy]
+strict = true
+plugins = ["pydantic.mypy"]
+
+[[tool.mypy.overrides]]
+module = ["boto3.*", "botocore.*", "geoalchemy2.*"]
+ignore_missing_imports = true
+
+[tool.pytest.ini_options]
+asyncio_mode = "auto"
+asyncio_default_fixture_loop_scope = "session"
+asyncio_default_test_loop_scope = "session"
+testpaths = ["tests"]
+filterwarnings = ["ignore::DeprecationWarning:botocore.*"]
