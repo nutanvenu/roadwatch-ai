@@ -278,7 +278,7 @@ async def upsert_category(
         "admin.category_created" if created else "admin.category_updated",
         "category",
         category.id,
-        {"key": payload.key, "active": payload.active},
+        {"key": category.key, "active": category.active},
     )
     await session.commit()
     return {
