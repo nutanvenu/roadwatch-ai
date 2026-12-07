@@ -48,6 +48,15 @@ async def test_address_text_requires_sensitive_scope(
         f"/api/v1/staff/reports/{rid}", params={"include_sensitive": "true"}, headers=supervisor
     )
     assert sensitive.json()["location"]["text"] == address
+    corrected = "456 Placeholder Avenue, Demo Town"
+    r = await client.patch(
+        f"/api/v1/staff/reports/{rid}",
+        json={"location_text": corrected, "reason": "Reporter clarified the block"},
+        headers=supervisor,
+    )
+    assert r.status_code == 200, r.text
+    standard = await client.get(f"/api/v1/staff/reports/{rid}", headers=reviewer)
+    assert address not in standard.text and corrected not in standard.text
 
 
 def test_csv_safe() -> None:

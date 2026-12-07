@@ -620,6 +620,7 @@ async def correct_report(
                 old_value={"value": report.location_text},
                 new_value={"value": payload.location_text},
                 reason=payload.reason,
+                sensitive=True,
             )
         )
         report.location_text = payload.location_text
