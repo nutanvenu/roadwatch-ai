@@ -384,7 +384,11 @@ async def report_detail(
         "description": report.description,
         "location": {
             "method": report.location_method,
-            "text": report.location_text,
+            "text": (
+                report.location_text
+                if sensitive or not report.location_text
+                else "Address provided (restricted – requires sensitive evidence scope)"
+            ),
             "latitude": report.latitude if sensitive else _generalized(report.latitude),
             "longitude": report.longitude if sensitive else _generalized(report.longitude),
             "precision": "exact" if sensitive else "generalized_~100m",
