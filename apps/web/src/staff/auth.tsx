@@ -1,6 +1,6 @@
 import { createContext, type ReactNode, useCallback, useContext, useEffect, useMemo, useState } from "react";
 import { Navigate, useLocation } from "react-router-dom";
-import { api, onTokenChange, refreshAccessToken, setAccessToken } from "../api/client";
+import { api, onTokenChange, refreshAccessToken, setAccessToken, setSessionUser } from "../api/client";
 import type { LoginResponse, StaffUser } from "../api/types";
 import { Loading } from "../components/Loading";
 
@@ -22,7 +22,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     let active = true;
     refreshAccessToken()
       .then(async (token) => {
-        if (token && active) setUser(await api<StaffUser>("/api/v1/auth/me"));
+        if (token && active) {
+          const me = await api<StaffUser>("/api/v1/auth/me");
+          setSessionUser(me.id);
+          setUser(me);
+        }
       })
       .catch(() => undefined)
       .finally(() => active && setReady(true));
@@ -37,6 +41,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   const login = useCallback(async (email: string, password: string) => {
     const data = await api<LoginResponse>("/api/v1/auth/login", { body: { email, password }, auth: false });
+    setSessionUser(data.user.id);
     setAccessToken(data.access_token);
     setUser(data.user);
     return data.user;
@@ -46,6 +51,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     try {
       await api("/api/v1/auth/logout", { method: "POST" });
     } finally {
+      setSessionUser(null);
       setAccessToken(null);
       setUser(null);
     }

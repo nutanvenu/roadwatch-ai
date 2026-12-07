@@ -18,6 +18,7 @@ from ..errors import ApiError, forbidden, not_found
 from ..models import AuditEvent, Category, NotificationTemplate, RoleAssignment, Team, User
 from ..notifications import validate_template
 from ..rbac import Perm, Role
+from ..redaction import csv_safe
 from ..security import hash_password
 from .schemas import Strict, clean_text
 
@@ -268,7 +269,7 @@ async def upsert_category(
     if category is None:
         category = Category(tenant_id=principal.tenant_id, key=payload.key)
         session.add(category)
-    for field, value in payload.model_dump(exclude={"key"}).items():
+    for field, value in payload.model_dump(exclude={"key"}, exclude_unset=not created).items():
         setattr(category, field, clean_text(value) if isinstance(value, str) else value)
     await session.flush()
     await record(
@@ -277,7 +278,7 @@ async def upsert_category(
         "admin.category_created" if created else "admin.category_updated",
         "category",
         category.id,
-        {"key": payload.key, "active": payload.active},
+        {"key": category.key, "active": category.active},
     )
     await session.commit()
     return {
@@ -458,15 +459,18 @@ async def audit_export(
         item = serialize(e)
         writer.writerow(
             [
-                item["occurred_at"],
-                item["action"],
-                item["actor_id"],
-                ";".join(item["actor_roles"]),
-                item["resource_type"],
-                item["resource_id"],
-                item["request_id"],
-                item["metadata"],
-                item["hash"],
+                csv_safe(value)
+                for value in (
+                    item["occurred_at"],
+                    item["action"],
+                    item["actor_id"],
+                    ";".join(item["actor_roles"]),
+                    item["resource_type"],
+                    item["resource_id"],
+                    item["request_id"],
+                    item["metadata"],
+                    item["hash"],
+                )
             ]
         )
     await record(session, principal.actor, "audit.exported", "audit", None, {"rows": len(rows)})

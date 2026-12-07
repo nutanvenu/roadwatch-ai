@@ -19,11 +19,17 @@ type TokenListener = (token: string | null) => void;
 
 let accessToken: string | null = null;
 let refreshing: Promise<string | null> | null = null;
+let sessionUserId: string | null = null;
 const listeners = new Set<TokenListener>();
 
 export function setAccessToken(token: string | null): void {
   accessToken = token;
   listeners.forEach((listener) => listener(token));
+}
+
+/** Pins the signed-in user so a refresh cookie rotated by another tab cannot switch accounts. */
+export function setSessionUser(userId: string | null): void {
+  sessionUserId = userId;
 }
 
 export function getAccessToken(): string | null {
@@ -67,7 +73,11 @@ export async function refreshAccessToken(): Promise<string | null> {
           setAccessToken(null);
           return null;
         }
-        const data = (await response.json()) as { access_token: string };
+        const data = (await response.json()) as { access_token: string; user?: { id: string } };
+        if (sessionUserId && data.user && data.user.id !== sessionUserId) {
+          setAccessToken(null);
+          return null;
+        }
         setAccessToken(data.access_token);
         return data.access_token;
       })

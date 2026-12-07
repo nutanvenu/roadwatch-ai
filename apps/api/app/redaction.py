@@ -1,6 +1,16 @@
 import re
 from typing import Any
 
+_FORMULA_PREFIXES = ("=", "+", "-", "@", "\t", "\r")
+
+
+def csv_safe(value: Any) -> Any:
+    """Neutralize spreadsheet formula injection in exported text cells."""
+    if isinstance(value, str) and value.startswith(_FORMULA_PREFIXES):
+        return "'" + value
+    return value
+
+
 SENSITIVE_KEYS = frozenset(
     {
         "plate",

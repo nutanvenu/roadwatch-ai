@@ -51,6 +51,8 @@ async def record(
     metadata: dict[str, Any] | None = None,
 ) -> AuditEvent:
     """Append a hash-chained, redacted audit event inside the caller's transaction."""
+    # Flush first so row locks are always taken before the tenant audit lock (deadlock-safe order).
+    await session.flush()
     await session.execute(
         text("SELECT pg_advisory_xact_lock(hashtext(:key))"),
         {"key": f"audit:{actor.tenant_id}"},

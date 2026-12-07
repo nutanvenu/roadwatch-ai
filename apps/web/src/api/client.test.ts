@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { api, ApiError, getAccessToken, query, setAccessToken } from "./client";
+import { api, ApiError, getAccessToken, query, setAccessToken, setSessionUser } from "./client";
 
 function json(status: number, body: unknown): Response {
   return new Response(JSON.stringify(body), { status, headers: { "Content-Type": "application/json" } });
@@ -8,6 +8,7 @@ function json(status: number, body: unknown): Response {
 afterEach(() => {
   vi.unstubAllGlobals();
   setAccessToken(null);
+  setSessionUser(null);
 });
 
 describe("api client", () => {
@@ -46,6 +47,27 @@ describe("api client", () => {
     expect((fetchMock.mock.calls[1]?.[1] as RequestInit).headers).toEqual({ "X-RoadWatch-CSRF": "1" });
     expect(((fetchMock.mock.calls[2]?.[1] as RequestInit).headers as Record<string, string>).Authorization).toBe("Bearer fresh");
     expect(getAccessToken()).toBe("fresh");
+  });
+
+  it("does not retry under a different account after another tab signs in", async () => {
+    setSessionUser("user-a");
+    setAccessToken("expired");
+    const fetchMock = vi
+      .fn()
+      .mockResolvedValueOnce(json(401, { code: "UNAUTHENTICATED", message: "expired" }))
+      .mockResolvedValueOnce(json(200, { access_token: "other", user: { id: "user-b" } }));
+    vi.stubGlobal("fetch", fetchMock);
+    const error = await api("/api/v1/staff/reports").catch((e: unknown) => e);
+    expect((error as ApiError).status).toBe(401);
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+    expect(getAccessToken()).toBeNull();
+    fetchMock
+      .mockResolvedValueOnce(json(401, { code: "UNAUTHENTICATED", message: "expired" }))
+      .mockResolvedValueOnce(json(200, { access_token: "other2", user: { id: "user-b" } }));
+    const late = await api("/api/v1/staff/reports").catch((e: unknown) => e);
+    expect((late as ApiError).status).toBe(401);
+    expect(fetchMock).toHaveBeenCalledTimes(4);
+    expect(getAccessToken()).toBeNull();
   });
 
   it("builds query strings without empty values", () => {

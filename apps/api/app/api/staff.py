@@ -45,10 +45,13 @@ def _uuid(value: str) -> uuid.UUID:
         raise not_found("Report") from exc
 
 
-async def load_report(session: AsyncSession, principal: Principal, report_id: str) -> Report:
-    report = await session.scalar(
-        select(Report).where(Report.id == _uuid(report_id), Report.tenant_id == principal.tenant_id)
+async def load_report(
+    session: AsyncSession, principal: Principal, report_id: str, *, for_update: bool = False
+) -> Report:
+    query = select(Report).where(
+        Report.id == _uuid(report_id), Report.tenant_id == principal.tenant_id
     )
+    report = await session.scalar(query.with_for_update(key_share=True) if for_update else query)
     if report is None:
         raise not_found("Report")
     return report
@@ -85,7 +88,10 @@ async def dashboard(
     rows = (
         await session.execute(
             select(Report.status, func.count())
-            .where(Report.tenant_id == principal.tenant_id)
+            .where(
+                Report.tenant_id == principal.tenant_id,
+                Report.status != ReportStatus.RECEIVED,
+            )
             .group_by(Report.status)
         )
     ).all()
@@ -143,7 +149,9 @@ async def list_reports(
     limit: int = Query(default=25, ge=1, le=100),
 ) -> dict[str, Any]:
     categories = await _categories(session, principal.tenant_id)
-    query: Select[tuple[Report]] = select(Report).where(Report.tenant_id == principal.tenant_id)
+    query: Select[tuple[Report]] = select(Report).where(
+        Report.tenant_id == principal.tenant_id, Report.status != ReportStatus.RECEIVED
+    )
     if status_filter:
         statuses = [s.strip() for s in status_filter.split(",") if s.strip()]
         invalid = [s for s in statuses if s not in ReportStatus.__members__.values()]
@@ -381,7 +389,11 @@ async def report_detail(
         "description": report.description,
         "location": {
             "method": report.location_method,
-            "text": report.location_text,
+            "text": (
+                report.location_text
+                if sensitive or not report.location_text
+                else "Address provided (restricted – requires sensitive evidence scope)"
+            ),
             "latitude": report.latitude if sensitive else _generalized(report.latitude),
             "longitude": report.longitude if sensitive else _generalized(report.longitude),
             "precision": "exact" if sensitive else "generalized_~100m",
@@ -514,7 +526,7 @@ async def correct_report(
     principal: Principal = Depends(require(Perm.REPORTS_CORRECT)),
     session: AsyncSession = Depends(get_session),
 ) -> dict[str, Any]:
-    report = await load_report(session, principal, report_id)
+    report = await load_report(session, principal, report_id, for_update=True)
     if report.status == ReportStatus.CLOSED:
         raise ApiError(status.HTTP_409_CONFLICT, "REPORT_CLOSED", "Closed reports cannot be edited")
     changed: list[str] = []
@@ -608,6 +620,7 @@ async def correct_report(
                 old_value={"value": report.location_text},
                 new_value={"value": payload.location_text},
                 reason=payload.reason,
+                sensitive=True,
             )
         )
         report.location_text = payload.location_text
@@ -630,7 +643,7 @@ async def report_action(
     principal: Principal = Depends(require(Perm.REPORTS_ACT)),
     session: AsyncSession = Depends(get_session),
 ) -> dict[str, Any]:
-    report = await load_report(session, principal, report_id)
+    report = await load_report(session, principal, report_id, for_update=True)
     target, reason_required = ACTIONS[payload.action]
     reason = (payload.reason or "").strip() or None
     if payload.action == "accept_for_routing" and principal.tenant.config_json.get(
@@ -718,7 +731,7 @@ async def report_action(
 async def _assign(
     report_id: str, payload: AssignIn, principal: Principal, session: AsyncSession
 ) -> dict[str, Any]:
-    report = await load_report(session, principal, report_id)
+    report = await load_report(session, principal, report_id, for_update=True)
     try:
         team_uuid = uuid.UUID(payload.team_id)
     except ValueError as exc:
