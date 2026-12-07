@@ -88,7 +88,10 @@ async def dashboard(
     rows = (
         await session.execute(
             select(Report.status, func.count())
-            .where(Report.tenant_id == principal.tenant_id)
+            .where(
+                Report.tenant_id == principal.tenant_id,
+                Report.status != ReportStatus.RECEIVED,
+            )
             .group_by(Report.status)
         )
     ).all()
@@ -146,7 +149,9 @@ async def list_reports(
     limit: int = Query(default=25, ge=1, le=100),
 ) -> dict[str, Any]:
     categories = await _categories(session, principal.tenant_id)
-    query: Select[tuple[Report]] = select(Report).where(Report.tenant_id == principal.tenant_id)
+    query: Select[tuple[Report]] = select(Report).where(
+        Report.tenant_id == principal.tenant_id, Report.status != ReportStatus.RECEIVED
+    )
     if status_filter:
         statuses = [s.strip() for s in status_filter.split(",") if s.strip()]
         invalid = [s for s in statuses if s not in ReportStatus.__members__.values()]

@@ -16,6 +16,7 @@ from ..deps import Principal, require
 from ..errors import ApiError
 from ..models import AnalyticsSnapshot, Category, Report
 from ..rbac import Perm
+from ..status import ReportStatus
 
 router = APIRouter(prefix="/api/v1/staff/analytics", tags=["analytics"])
 
@@ -53,6 +54,7 @@ def _filters(
         Report.tenant_id == principal.tenant_id,
         Report.received_at >= window.start,
         Report.received_at < window.end,
+        Report.status != ReportStatus.RECEIVED,
     ]
     if category_id is not None:
         clauses.append(Report.category_id == category_id)
