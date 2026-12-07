@@ -49,7 +49,7 @@ docker compose up -d
 
 # 2. API
 cd apps/api
-uv sync
+uv sync --extra dev
 uv run alembic upgrade head
 uv run python -m app.seed            # synthetic tenant, staff accounts, ~72 demo reports with synthetic images
 uv run uvicorn app.main:app --host 127.0.0.1 --port 8100 --reload

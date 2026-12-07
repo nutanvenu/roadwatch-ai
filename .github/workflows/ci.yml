@@ -35,7 +35,7 @@ jobs:
         with:
           python-version: "3.13"
           enable-cache: true
-      - run: uv sync --frozen
+      - run: uv sync --frozen --extra dev
       - run: uv run ruff check .
       - run: uv run ruff format --check .
       - run: uv run mypy app
@@ -89,7 +89,7 @@ jobs:
       - name: Migrate, seed and start API
         working-directory: apps/api
         run: |
-          uv sync --frozen
+          uv sync --frozen --extra dev
           uv run alembic upgrade head
           uv run python -m app.seed
           nohup uv run uvicorn app.main:app --host 127.0.0.1 --port 8100 > /tmp/api.log 2>&1 &
